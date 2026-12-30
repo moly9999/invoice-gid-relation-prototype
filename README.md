@@ -17,4 +17,4 @@
 
 - 原型：`index.html`
 - 方案：`方案.md`
-- 知音楼文档：发布后写入
+- 知音楼文档：https://s.tal.com/a/Ztdwvb
