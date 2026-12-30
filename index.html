@@ -102,6 +102,7 @@
     .amount.neg { color: #cf1322; }
     .mono { font-family: Menlo, Consolas, monospace; }
     .rel-link { color: #1677ff; background: none; border: none; cursor: pointer; font-size: 13px; padding: 0; }
+    .empty-row td { text-align: center; color: #8c8c8c; padding: 28px 10px; }
     .related-bar {
       display: none; padding: 8px 12px; border-top: 1px solid #f0f0f0;
       background: #fafafa; color: #595959; font-size: 13px; line-height: 1.6;
@@ -147,14 +148,10 @@
       <div><span class="user-badge">原型演示</span></div>
     </div>
     <div class="content">
-      <div class="proto-banner">
-        <strong>原型说明：</strong>按现网发票列表样式示意。GID 只包含当前组；组外的拆分、红冲、重开关系写在「关联关系」，点「查看关联票」单独查看。主列表合计和勾选只算当前组。
-      </div>
-      <div class="scene-bar" id="sceneBar">
-        <button class="scene-chip on" data-scene="split">1. 拆分后</button>
-        <button class="scene-chip" data-scene="splitMerge">2. 子票再合并</button>
-        <button class="scene-chip" data-scene="reopen">3. 红冲并重开</button>
-        <button class="scene-chip" data-scene="secondMerge">4. 二次合并</button>
+      <div class="proto-banner" id="banner"></div>
+      <div class="scene-bar" id="modeBar">
+        <button class="scene-chip on" data-mode="now">生产现状</button>
+        <button class="scene-chip" data-mode="after">改后示意</button>
       </div>
       <div class="view-bar" id="viewBar"></div>
       <div class="filter-card">
@@ -175,8 +172,8 @@
           <div class="filter-item"><input id="gidInput" placeholder="GID" /></div>
         </div>
         <div class="filter-footer">
-          <button class="btn btn-primary">查询</button>
-          <button class="btn btn-default">重置</button>
+          <button class="btn btn-primary" id="queryBtn">查询</button>
+          <button class="btn btn-default" id="resetBtn">重置</button>
         </div>
       </div>
       <div class="toolbar">
@@ -211,7 +208,7 @@
         <div class="related-bar" id="relatedBar"></div>
         <div class="pagination">
           <span id="totalText">共 0 条</span>
-          <span>按 GID 分组 · 本页只显示当前组</span>
+          <span id="pageHint">按 GID 分组 · 本页只显示当前组</span>
         </div>
       </div>
     </div>
@@ -250,7 +247,32 @@
   </div>
 
   <script>
-    const invoices = {
+    const nowInvoices = {
+      "20260500001760": { status: "开票完成", gid: "20260600003809", rel: "母票，子票 20260500003728、20260500003729；红票 20260500004033、20260500004034", amount: "591046.44", cat: "拆分后蓝字发票", red: "红冲成功", period: "202605" },
+      "20260500003728": { status: "开票完成", gid: "20260600003809", rel: "子票，拆自 20260500001760", amount: "510460.62", cat: "拆分后蓝字发票", red: "未红冲", period: "202605" },
+      "20260500003729": { status: "被合并", gid: "20260600003809", rel: "子票，拆自 20260500001760；红票 20260500003732", amount: "80585.82", cat: "拆分后蓝字发票", red: "未红冲", period: "202605" },
+      "20260500003732": { status: "开票完成", gid: "20260600003809", rel: "红冲自 20260500003729", amount: "-80585.82", cat: "拆分后红字发票", red: "开票完成", period: "202605" },
+      "20260500004033": { status: "开票失败", gid: "20260600003809", rel: "红冲自 20260500001760", amount: "-591046.44", cat: "拆分后红字发票", red: "开票失败", period: "202605" },
+      "20260500004034": { status: "开票完成", gid: "20260600003809", rel: "红冲自 20260500001760", amount: "-591046.44", cat: "拆分后红字发票", red: "开票完成", period: "202605" },
+      "20260600003809": { status: "开票完成", gid: "20260600003809", rel: "红票 20260600004208", amount: "62245.51", cat: "合并后蓝字发票", red: "红冲成功", period: "202606" },
+      "20260600002199": { status: "被合并", gid: "20260600003809", rel: "—", amount: "-18340.31", cat: "", red: "未红冲", period: "202606" },
+      "20260600004208": { status: "开票完成", gid: "20260600003809", rel: "红冲自 20260600003809", amount: "-62245.51", cat: "红字发票", red: "开票完成", period: "202606" },
+      "20261100003932": { status: "开票完成", gid: "20261100004305", rel: "已重开为 20261100004304，红票 20261100004303", amount: "2190.19", cat: "合并后蓝字发票", red: "红冲成功", period: "202611" },
+      "20261100004303": { status: "开票完成", gid: "20261100004305", rel: "红冲自 20261100003932", amount: "-2190.19", cat: "红字发票", red: "开票完成", period: "202611" },
+      "20261100002218": { status: "被合并", gid: "20261100004305", rel: "—", amount: "10147.34", cat: "", red: "未红冲", period: "202611" },
+      "20260500001741": { status: "被合并", gid: "20261100004305", rel: "—", amount: "-785.15", cat: "", red: "未红冲", period: "202605" },
+      "20260500001791": { status: "被合并", gid: "20261100004305", rel: "—", amount: "-5422.68", cat: "", red: "未红冲", period: "202605" },
+      "20260700001740": { status: "被合并", gid: "20261100004305", rel: "—", amount: "-1269.50", cat: "", red: "未红冲", period: "202607" },
+      "20260800002202": { status: "被合并", gid: "20261100004305", rel: "—", amount: "-188.59", cat: "", red: "未红冲", period: "202608" },
+      "20260800002246": { status: "被合并", gid: "20261100004305", rel: "—", amount: "-109.94", cat: "", red: "未红冲", period: "202608" },
+      "20260900001704": { status: "被合并", gid: "20261100004305", rel: "—", amount: "-52.68", cat: "", red: "未红冲", period: "202609" },
+      "20261000002474": { status: "被合并", gid: "20261100004305", rel: "—", amount: "-128.61", cat: "", red: "未红冲", period: "202610" },
+      "20261100004304": { status: "被合并", gid: "20261100004305", rel: "重开自 20261100003932", amount: "2190.19", cat: "蓝字发票", red: "未红冲", period: "202611" },
+      "20261100004305": { status: "开票完成", gid: "20261100004305", rel: "—", amount: "604.54", cat: "合并后蓝字发票", red: "未红冲", period: "202611" },
+      "20260400001248": { status: "被合并", gid: "20261100004305", rel: "—", amount: "-1585.65", cat: "", red: "未红冲", period: "202604" }
+    };
+
+    const afterInvoices = {
       "20260500001760": { status: "开票完成", gid: "20260500001760", rel: "母票，子票 20260500003728、20260500003729；红票 20260500004033、20260500004034", amount: "591046.44", cat: "拆分后蓝字发票", red: "红冲成功", period: "202605" },
       "20260500003728": { status: "开票完成", gid: "20260500001760", rel: "子票，拆自 20260500001760", amount: "510460.62", cat: "拆分后蓝字发票", red: "未红冲", period: "202605" },
       "20260500003729": { status: "被合并", gid: "20260600003809", rel: "子票，拆自 20260500001760；红票 20260500003732", amount: "80585.82", cat: "拆分后蓝字发票", red: "未红冲", period: "202605" },
@@ -275,79 +297,76 @@
       "20260400001248": { status: "被合并", gid: "20261100004305", rel: "—", amount: "-1585.65", cat: "", red: "未红冲", period: "202604" }
     };
 
-    const scenes = {
-      split: {
-        views: [{
-          id: "g1760", label: "查看 1760 这一组", gid: "20260500001760",
-          note: "1760 拆成 3728、3729。三张票还在同一组，没有组外关联票。",
-          own: ["20260500001760", "20260500003728", "20260500003729"], related: [], modalNote: ""
-        }]
+    const nowViews = [
+      {
+        id: "now1760", label: "查 GID 1760", gid: "20260500001760",
+        note: "生产上没有 GID 为 1760 的组。1760 这张票还在，GID 已被改成 809。",
+        own: [], related: [], modalNote: "", empty: "没有查到 GID 为 20260500001760 的发票组。"
       },
-      splitMerge: {
-        views: [
-          {
-            id: "g809", label: "查看 809 这一组", gid: "20260600003809",
-            note: "主列表只显示 809 这一组。3729 拆自 1760，所以下面提示有关联票。",
-            own: ["20260600003809", "20260500003729", "20260600002199", "20260600004208"],
-            related: ["20260500001760", "20260500003728", "20260500004033", "20260500004034", "20260500003732"],
-            modalNote: "这些票和 3729 有拆分或红冲关系，现在的 GID 是 1760。"
-          },
-          {
-            id: "g1760", label: "查看 1760 这一组", gid: "20260500001760",
-            note: "主列表只显示 1760 这一组。3729 已经合进 809，所以下面提示有关联票。",
-            own: ["20260500001760", "20260500003728", "20260500004033", "20260500004034", "20260500003732"],
-            related: ["20260500003729", "20260600003809"],
-            modalNote: "3729 现在的 GID 是 809。809 是它合进去的合并票。2199、4208 不列出。"
-          }
-        ]
+      {
+        id: "now809", label: "查 GID 809", gid: "20260600003809",
+        note: "生产现状：809 这一组有 9 张。真正合并的是 3729 和 2199。1760、3728 没参加合并，GID 也被改成了 809。",
+        own: ["20260600004208", "20260600003809", "20260600002199", "20260500004034", "20260500004033", "20260500003732", "20260500003729", "20260500003728", "20260500001760"],
+        related: [], modalNote: ""
       },
-      reopen: {
-        views: [{
-          id: "g3932", label: "查看 3932 这一组", gid: "20261100003932",
-          note: "3932 红冲后重开出 4304。这时相关票还在同一组，没有组外关联票。",
-          own: ["20261100003932", "20261100004303", "20261100004304", "20261100002218", "20260500001741", "20260500001791", "20260700001740", "20260800002202", "20260800002246", "20260900001704", "20261000002474"],
-          related: [], modalNote: ""
-        }]
+      {
+        id: "now3932", label: "查 GID 3932", gid: "20261100003932",
+        note: "生产上没有 GID 为 3932 的组。3932 这张票还在，GID 已被改成 4305。",
+        own: [], related: [], modalNote: "", empty: "没有查到 GID 为 20261100003932 的发票组。"
       },
-      secondMerge: {
-        views: [
-          {
-            id: "g4305", label: "查看 4305 这一组", gid: "20261100004305",
-            note: "主列表只显示 4305、4304、1248。4304 重开自 3932，所以下面提示有关联票。",
-            own: ["20261100004305", "20261100004304", "20260400001248"],
-            related: ["20261100003932", "20261100004303"],
-            modalNote: "4304 重开自 3932。3932 第一次合并的 8 张源票不列出。"
-          },
-          {
-            id: "g3932", label: "查看 3932 这一组", gid: "20261100003932",
-            note: "主列表只显示 3932 这一组。4304 已经合进 4305，所以下面提示有关联票。",
-            own: ["20261100003932", "20261100004303", "20261100002218", "20260500001741", "20260500001791", "20260700001740", "20260800002202", "20260800002246", "20260900001704", "20261000002474"],
-            related: ["20261100004304", "20261100004305"],
-            modalNote: "4304 现在的 GID 是 4305。1248 不列出。"
-          }
-        ]
+      {
+        id: "now4305", label: "查 GID 4305", gid: "20261100004305",
+        note: "生产现状：4305 这一组有 13 张。真正合并的是 4304 和 1248。3932、4303 和第一次的 8 张源票没参加第二次合并，GID 也被改成了 4305。",
+        own: ["20261100004305", "20261100004304", "20261100004303", "20261100003932", "20261100002218", "20261000002474", "20260900001704", "20260800002246", "20260800002202", "20260700001740", "20260500001791", "20260500001741", "20260400001248"],
+        related: [], modalNote: ""
       }
-    };
+    ];
 
-    const splitBefore = {
-      "20260500001760": { status: "开票完成", gid: "20260500001760", rel: "母票，子票 20260500003728、20260500003729", amount: "591046.44", cat: "拆分后蓝字发票", red: "未红冲", period: "202605" },
-      "20260500003728": { status: "开票完成", gid: "20260500001760", rel: "子票，拆自 20260500001760", amount: "510460.62", cat: "拆分后蓝字发票", red: "未红冲", period: "202605" },
-      "20260500003729": { status: "待开票", gid: "20260500001760", rel: "子票，拆自 20260500001760", amount: "80585.82", cat: "拆分后蓝字发票", red: "未红冲", period: "202605" }
-    };
-    const reopenBefore = {
-      "20261100004304": { status: "待开票", gid: "20261100003932", rel: "重开自 20261100003932", amount: "2190.19", cat: "蓝字发票", red: "未红冲", period: "202611" }
-    };
+    const afterViews = [
+      {
+        id: "g809", label: "查看 809 这一组", gid: "20260600003809",
+        note: "改后示意：主列表只显示 809 这一组。3729 拆自 1760，所以下面提示有关联票。",
+        own: ["20260600003809", "20260500003729", "20260600002199", "20260600004208"],
+        related: ["20260500001760", "20260500003728", "20260500004033", "20260500004034", "20260500003732"],
+        modalNote: "这些票和 3729 有拆分或红冲关系，现在的 GID 是 1760。"
+      },
+      {
+        id: "g1760", label: "查看 1760 这一组", gid: "20260500001760",
+        note: "改后示意：主列表只显示 1760 这一组。3729 已经合进 809，所以下面提示有关联票。",
+        own: ["20260500001760", "20260500003728", "20260500004033", "20260500004034", "20260500003732"],
+        related: ["20260500003729", "20260600003809"],
+        modalNote: "3729 现在的 GID 是 809。809 是它合进去的合并票。2199、4208 不列出。"
+      },
+      {
+        id: "g4305", label: "查看 4305 这一组", gid: "20261100004305",
+        note: "改后示意：主列表只显示 4305、4304、1248。4304 重开自 3932，所以下面提示有关联票。",
+        own: ["20261100004305", "20261100004304", "20260400001248"],
+        related: ["20261100003932", "20261100004303"],
+        modalNote: "4304 重开自 3932。3932 第一次合并的 8 张源票不列出。"
+      },
+      {
+        id: "g3932", label: "查看 3932 这一组", gid: "20261100003932",
+        note: "改后示意：主列表只显示 3932 这一组。4304 已经合进 4305，所以下面提示有关联票。",
+        own: ["20261100003932", "20261100004303", "20261100002218", "20260500001741", "20260500001791", "20260700001740", "20260800002202", "20260800002246", "20260900001704", "20261000002474"],
+        related: ["20261100004304", "20261100004305"],
+        modalNote: "4304 现在的 GID 是 4305。1248 不列出。"
+      }
+    ];
 
-    let scene = "split";
-    let viewId = "g1760";
+    let mode = "now";
+    let viewId = "now809";
 
+    function invoices() {
+      return mode === "now" ? nowInvoices : afterInvoices;
+    }
+    function views() {
+      return mode === "now" ? nowViews : afterViews;
+    }
     function record(id) {
-      if (scene === "split" && splitBefore[id]) return Object.assign({ id }, splitBefore[id]);
-      if (scene === "reopen" && reopenBefore[id]) return Object.assign({ id }, invoices[id], reopenBefore[id]);
-      return Object.assign({ id }, invoices[id]);
+      return Object.assign({ id }, invoices()[id]);
     }
     function currentView() {
-      return scenes[scene].views.find(item => item.id === viewId) || scenes[scene].views[0];
+      return views().find(item => item.id === viewId) || views()[0];
     }
     function money(value) {
       const num = Number(value);
@@ -392,13 +411,21 @@
     function render() {
       const view = currentView();
       viewId = view.id;
+      document.getElementById("banner").innerHTML = mode === "now"
+        ? "<strong>生产现状：</strong>按 2026-12-30 生产库实际数据。现在没有 GID 为 1760、3932 的组。合并时把没参加合并的票也刷进了新 GID。"
+        : "<strong>改后示意：</strong>GID 只包含当前组；组外的拆分、红冲、重开关系写在「关联关系」，点「查看关联票」单独查看。这不是现在生产页面上的分组。";
       document.getElementById("sceneNote").textContent = view.note;
       document.getElementById("gidInput").value = view.gid;
-      document.getElementById("viewBar").innerHTML = scenes[scene].views.map(item =>
+      document.getElementById("viewBar").innerHTML = views().map(item =>
         `<button class="view-chip${item.id === view.id ? " on" : ""}" data-view="${item.id}">${item.label}</button>`
       ).join("");
-      document.getElementById("rows").innerHTML = view.own.map(id => rowHtml(id, false)).join("");
-      document.getElementById("totalText").textContent = `共 ${view.own.length} 条 · 1 组`;
+      if (view.own.length) {
+        document.getElementById("rows").innerHTML = view.own.map(id => rowHtml(id, false)).join("");
+        document.getElementById("totalText").textContent = `共 ${view.own.length} 条 · 1 组`;
+      } else {
+        document.getElementById("rows").innerHTML = `<tr class="empty-row"><td colspan="10">${view.empty}</td></tr>`;
+        document.getElementById("totalText").textContent = "共 0 条 · 0 组";
+      }
       const bar = document.getElementById("relatedBar");
       if (view.related.length) {
         bar.classList.add("show");
@@ -419,20 +446,41 @@
     function closeModal() {
       document.getElementById("mask").classList.remove("show");
     }
+    function queryGid() {
+      const gid = document.getElementById("gidInput").value.trim();
+      const hit = views().find(item => item.gid === gid);
+      if (hit) {
+        viewId = hit.id;
+        render();
+        return;
+      }
+      viewId = "";
+      document.getElementById("sceneNote").textContent = "这组示例里没有这个 GID。";
+      document.getElementById("rows").innerHTML = `<tr class="empty-row"><td colspan="10">没有查到 GID 为 ${gid || "空"} 的发票组。</td></tr>`;
+      document.getElementById("totalText").textContent = "共 0 条 · 0 组";
+      document.getElementById("relatedBar").classList.remove("show");
+      document.getElementById("relatedBar").innerHTML = "";
+    }
 
-    document.getElementById("sceneBar").addEventListener("click", event => {
-      const btn = event.target.closest("[data-scene]");
+    document.getElementById("modeBar").addEventListener("click", event => {
+      const btn = event.target.closest("[data-mode]");
       if (!btn) return;
-      document.querySelectorAll(".scene-chip").forEach(item => item.classList.remove("on"));
+      document.querySelectorAll("#modeBar .scene-chip").forEach(item => item.classList.remove("on"));
       btn.classList.add("on");
-      scene = btn.dataset.scene;
-      viewId = scenes[scene].views[0].id;
+      mode = btn.dataset.mode;
+      viewId = views()[0].id;
+      if (mode === "now") viewId = "now809";
       render();
     });
     document.getElementById("viewBar").addEventListener("click", event => {
       const btn = event.target.closest("[data-view]");
       if (!btn) return;
       viewId = btn.dataset.view;
+      render();
+    });
+    document.getElementById("queryBtn").addEventListener("click", queryGid);
+    document.getElementById("resetBtn").addEventListener("click", () => {
+      viewId = mode === "now" ? "now809" : views()[0].id;
       render();
     });
     document.getElementById("relatedBar").addEventListener("click", event => {
